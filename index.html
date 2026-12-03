@@ -340,6 +340,7 @@ details.raw .sw{display:inline-block;width:10px;height:10px;border-radius:3px;ma
       <p class="sub">Discover what drives you, how you connect, and what makes your teamwork unique.</p>
       <div class="cast" id="cast" role="group" aria-label="The four DISCVERSE characters"></div>
       <button class="btn lg" data-act="start">Start quiz →</button>
+      <div style="margin-top:12px"><button class="linkbtn" data-act="exploreColors">Skip the quiz and explore how the four colors work together →</button></div>
       <p class="meta">30 questions in two short parts · Approximately 10–15 minutes · No right or wrong answers</p>
       <p class="fine" style="margin-top:10px;max-width:520px">Four colors. Different strengths. One amazing team. A reflection activity inspired by DISC, not an official assessment.</p>
     </div>
@@ -389,7 +390,7 @@ details.raw .sw{display:inline-block;width:10px;height:10px;border-radius:3px;ma
       <ol class="stepper" id="stepper" aria-label="Results steps"></ol>
       <div id="stepBody"></div>
       <div class="stepnav" id="stepNav"></div>
-      <div class="quietrow"><button class="linkbtn" data-act="retake">Retake quiz</button></div>
+      <div class="quietrow" id="retakeRow"><button class="linkbtn" data-act="retake">Retake quiz</button></div>
     </div>
   </section>
 
@@ -853,7 +854,7 @@ function mascot(k, extra='', pose){
    + `</span>${hands}</span>`;
 }
 
-const S = {seen:{1:true,2:false}, name:'', order:[], orderP:[], answers:[], prefs:[], resP:null, q:0, res:null, focus:null, src:null, dst:null, step:0, sub:{self:'strengths',talk:'connect'}, chal:null, dir:1, revealDone:false};
+const S = {seen:{1:true,2:false}, name:'', order:[], orderP:[], answers:[], prefs:[], resP:null, q:0, res:null, focus:null, src:null, dst:null, step:0, sub:{self:'strengths',talk:'connect'}, chal:null, dir:1, revealDone:false, guideOnly:false};
 /*SCORING-START*/
 /* =====================================================================
    SCORING MODEL — forced choice, deterministic, auditable (no randomness, no hidden weights)
@@ -1171,6 +1172,7 @@ const TOTAL = () => QUESTIONS.length + PREFS.length;
 const locate = g => g < QUESTIONS.length ? {part:1, i:g} : {part:2, i:g-QUESTIONS.length};
 const partSize = n => n===1 ? QUESTIONS.length : PREFS.length;
 function startQuiz(){
+  S.guideOnly = false;
   S.order = QUESTIONS.map(()=>shuffle([0,1,2,3]));
   S.orderP = PREFS.map(()=>shuffle([0,1,2,3]));
   S.answers = QUESTIONS.map(()=>({most:null,least:null}));
@@ -1310,11 +1312,19 @@ function goStep(i){
   const t = $('#stepTitle'); if (t) t.focus({preventScroll:true});
 }
 function renderStepper(){
+  $('#retakeRow').style.display = S.guideOnly ? 'none' : '';
+  if (S.guideOnly){ $('#stepper').innerHTML = ''; return; }
   $('#stepper').innerHTML = STEPS.map(([id,l],i)=>`<li${i===S.step?' data-cur':''}><button class="st${i<S.step?' done':''}" data-step="${i}"${i===S.step?' aria-current="step"':''}><span class="n">0${i+1}</span><span class="lbl">${l}</span></button></li>`).join('');
 }
 function renderStep(){
   const body = $('#stepBody');
   const ae = document.activeElement, fk = ae && body.contains(ae) ? ['data-seg','data-v','data-act','data-d'].map(a=>ae.hasAttribute&&ae.hasAttribute(a)?`[${a}="${ae.getAttribute(a)}"]`:'').join('') : '', ftag = fk && ae.tagName.toLowerCase();
+  if (S.guideOnly){
+    body.innerHTML = stepGuide(); body.firstElementChild && body.firstElementChild.classList.add('step-anim');
+    $('#stepNav').innerHTML = `<button class="linkbtn" data-act="home">← Back</button><button class="btn lg" data-act="start">Take the quiz to find your colors →</button>`;
+    if (fk){ const t = body.querySelector(ftag+fk); if (t) t.focus({preventScroll:true}); }
+    return;
+  }
   body.innerHTML = [stepDNA,stepSelf,stepPrefs,stepGuide,stepCard][S.step]();
   body.firstElementChild && body.firstElementChild.classList.add('step-anim');
   const last = S.step===STEPS.length-1;
@@ -1323,7 +1333,7 @@ function renderStep(){
   if (last) paintCard();
   if (fk){ const t = body.querySelector(ftag+fk); if (t) t.focus({preventScroll:true}); }
 }
-const head = (title, lead) => `<p class="eyebrow">Step ${S.step+1} of ${STEPS.length}</p><h2 class="stitle" id="stepTitle" tabindex="-1" style="margin-top:6px">${title}</h2>${lead?`<p class="lead">${lead}</p>`:''}`;
+const head = (title, lead) => `<p class="eyebrow">${S.guideOnly?'Explore':`Step ${S.step+1} of ${STEPS.length}`}</p><h2 class="stitle" id="stepTitle" tabindex="-1" style="margin-top:6px">${title}</h2>${lead?`<p class="lead">${lead}</p>`:''}`;
 const seg = (group, items, cur) => `<div class="seg" role="tablist" aria-label="Sections">${items.map(([id,l])=>`<button role="tab" id="tab-${group}-${id}" aria-controls="panel-${group}" aria-selected="${id===cur}" tabindex="${id===cur?0:-1}" data-seg="${group}" data-v="${id}">${l}</button>`).join('')}</div>`;
 
 function summary(){
@@ -1763,7 +1773,7 @@ function openDlg(id){ const d = $(id); if (d.showModal) d.showModal(); else d.se
 /* =====================================================================
    EVENTS
    ===================================================================== */
-function resetAll(){ S.res = null; S.resP = null; S.prefs = []; S.answers = []; S.q = 0; S.chal = null; S.step = 0; S.name = ''; S.revealDone = true; $('#nameInput').value = ''; }
+function resetAll(){ S.guideOnly = false; S.res = null; S.resP = null; S.prefs = []; S.answers = []; S.q = 0; S.chal = null; S.step = 0; S.name = ''; S.revealDone = true; $('#nameInput').value = ''; }
 document.addEventListener('click', e=>{
   const mk = e.target.closest('.mk'); if (mk){ mark(+mk.closest('.opt').dataset.oi, mk.dataset.role); return; }
   const sg1 = e.target.closest('.opt.single'); if (sg1){ choose(+sg1.dataset.oi); return; }
@@ -1796,6 +1806,7 @@ document.addEventListener('click', e=>{
     case 'retryCard': { const p=$('#cardPrev'); if(p) p.innerHTML='<span class="fine">Preparing your card…</span>'; paintCard(); break; }
     case 'dlAvatar': downloadAvatar(); break;
     case 'retake': resetAll(); show('landing'); break;
+    case 'exploreColors': resetAll(); S.guideOnly = true; S.src = 'D'; S.dst = 'I'; S.chal = null; S.sub = {self:'strengths',talk:'connect'}; show('results'); renderStepper(); renderStep(); { const t = $('#stepTitle'); if (t) t.focus({preventScroll:true}); } break;
     case 'explore': renderExplore(); openDlg('#dlgExplore'); break;
     case 'how': openDlg('#dlgHow'); break;
     case 'closeDlg': b.closest('dialog').close(); break;
